@@ -1,0 +1,49 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: test-s3-job
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: aws-cli
+          image: amazon/aws-cli
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: s3-west-credentials
+                  key: access-key-id
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: s3-west-credentials
+                  key: secret-access-key
+            - name: AWS_ENDPOINT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: s3-west-credentials
+                  key: endpoint
+            - name: USER
+              value: "${USER}"
+          resources:
+            requests:
+              memory: 1Gi
+              cpu: 2
+            limits:
+              memory: 1Gi
+              cpu: 2
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo "=== Listing buckets ==="
+              aws s3 ls s3://braingeneers/
+              echo "=== Listing s3://braingeneers/personal/$USER/ ==="
+              aws s3 ls s3://braingeneers/personal/$USER/
+              echo "=== Round-trip test ==="
+              echo "hello from k8s" | aws s3 cp - s3://braingeneers/personal/$USER/.s3-test
+              aws s3 cp s3://braingeneers/personal/$USER/.s3-test -
+              aws s3 rm s3://braingeneers/personal/$USER/.s3-test
+              echo "=== PASS ==="
